@@ -6,7 +6,10 @@
 <title>Improviso Espetinhos</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,800;1,800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
+.ds{color:#cdb892;font-size:14px;margin-top:2px}
+.chip.on{background:#f5b73b;color:#1a0f0a}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;color:#fff4dc;font:16px Roboto,sans-serif;background:linear-gradient(#2e1a10,#1a0f0a) fixed}
 .w{max-width:640px;margin:0 auto;padding:22px 16px 110px}
@@ -53,29 +56,36 @@ const M = [
 ["🥤","Refrigerantes e águas",[["Bebidas 350 ml / 600 ml","Coca-Cola lata|7;Coca-Cola Zero lata|7;Guaraná|7;Fanta|7;Tônica|7;Coca-Cola 600ml|9;Coca KS|6"],["Água 500 ml","Água sem gás|3;Água com gás|4;Água com gás e limão|4.5"],["Refrigerantes 2 litros","Coca-Cola 2 litros|17;Coca retornável 2 litros|12;Convenção 2 litros|10"]]],
 ["🧃","Sucos naturais",[["","Suco natural de laranja|12;Suco natural de limão|12;Suco Del Valle|9"]]]
 ];
-const P={},I={},N=[];
-M.forEach(s=>s[2].forEach(g=>g[1].split(";").forEach(x=>{const [n,p]=x.split("|");P[n]=Number(p);I[n]=N.push(n)-1})));
-
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-const S = {v:"menu",user:null,cart:{},err:"",busy:false,q:"",orders:[],done:{},last:null,f:{nome:"",mesa:"",obs:""},mode:"login"};
+const EMO = {"Espetinhos":"🍢","Porções e combos":"🍟","Cervejas":"🍺","Drinks e doses":"🍹","Refrigerantes e águas":"🥤","Sucos naturais":"🧃"};
+const S = {v:"menu",user:null,cart:{},err:"",busy:false,q:"",orders:[],prod:[],done:{},last:null,f:{nome:"",mesa:"",obs:""},mode:"login",tab:"ped",ed:null};
 const $ = document.getElementById("app");
 let timer=null;
-const brl = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const brl = v => Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const esc = s => String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const adm = () => !!(S.user&&S.user.email&&S.user.email.toLowerCase()===ADMIN_EMAIL.toLowerCase());
+const pm = id => S.prod.find(p=>p.id===id);
 const cnt = () => Object.values(S.cart).reduce((a,b)=>a+b,0);
-const tot = () => Object.entries(S.cart).reduce((a,[n,q])=>a+P[n]*q,0);
-const go = v => {S.v=v;S.err="";clearInterval(timer);if(v==="orders"){load();if(adm())timer=setInterval(load,10000)}render();scrollTo(0,0)};
-const add = (i,d) => {const n=N[i];S.cart[n]=Math.max(0,(S.cart[n]||0)+d);if(!S.cart[n])delete S.cart[n];render()};
+const tot = () => Object.entries(S.cart).reduce((a,[id,q])=>a+Number(pm(id)?.preco||0)*q,0);
+const go = v => {S.v=v;S.err="";S.ed=null;clearInterval(timer);if(v==="orders"||v==="adm"){load();if(adm())timer=setInterval(load,10000)}render();scrollTo(0,0)};
+const add = (id,d) => {S.cart[id]=Math.max(0,(S.cart[id]||0)+d);if(!S.cart[id])delete S.cart[id];render()};
 const irS = i => document.getElementById("s"+i).scrollIntoView({behavior:"smooth"});
 const traduz = m => /Invalid login/.test(m)?"E-mail ou senha incorretos.":/not confirmed/.test(m)?"Confirme seu e-mail para entrar.":/already registered/.test(m)?"Este e-mail já tem cadastro.":/rate limit/.test(m)?"Muitas tentativas. Aguarde um pouco.":m;
 
+function tree(){
+ const t=[];
+ S.prod.filter(p=>p.ativo).forEach(p=>{
+  let s=t.find(x=>x.n===p.secao);if(!s)t.push(s={n:p.secao,g:[]});
+  let g=s.g.find(x=>x.n===(p.grupo||""));if(!g)s.g.push(g={n:p.grupo||"",i:[]});
+  g.i.push(p);
+ });
+ return t;
+}
 function busca(v){
  S.q=v;const q=v.trim().toLowerCase();
  document.querySelectorAll(".it").forEach(e=>e.style.display=e.dataset.n.includes(q)?"":"none");
  document.querySelectorAll("section").forEach(s=>s.style.display=[...s.querySelectorAll(".it")].some(e=>e.style.display!=="none")?"":"none");
 }
-
 function tw(){
  document.querySelectorAll(".tw").forEach(e=>{
   const t=e.dataset.t,k=e.dataset.k;
@@ -85,6 +95,16 @@ function tw(){
  });
 }
 
+async function loadProd(){
+ const {data,error}=await sb.from("produtos").select("*").order("ordem").order("nome");
+ if(error)S.err="Erro ao carregar o cardápio: "+error.message;else{S.prod=data;S.err=""}
+ render();
+}
+async function load(){
+ const {data,error}=await sb.from("pedidos").select("*").order("created_at",{ascending:false}).limit(100);
+ if(error)S.err=error.message;else{S.orders=data;S.err=""}
+ if(S.v==="orders"||S.v==="adm")render();
+}
 async function auth(e){
  e.preventDefault();const f=new FormData(e.target),cad=S.mode==="cad";
  S.busy=true;S.err="";render();
@@ -93,32 +113,80 @@ async function auth(e){
  S.busy=false;
  if(r.error){S.err=traduz(r.error.message);render();return}
  if(cad&&!r.data.session){S.mode="login";S.err="Cadastro feito! Confirme o e-mail e entre.";render();return}
- S.user=r.data.user;S.f.nome=S.user.user_metadata?.nome||"";go("menu");
+ S.user=r.data.user;S.f.nome=S.user.user_metadata?.nome||"";
+ await loadProd();go(adm()?"adm":"menu");
 }
 async function sair(){await sb.auth.signOut();S.user=null;S.cart={};S.mode="login";go("menu")}
-
 async function enviar(){
  const f=S.f,mesa=Number(f.mesa);
  if(!f.nome.trim()||!(mesa>=1&&mesa<=10)){S.err="Informe seu nome e a mesa (de 1 a 10).";render();return}
  S.busy=true;S.err="";render();
- const itens=Object.entries(S.cart).map(([nome,qtd])=>({nome,qtd,preco:P[nome]}));
+ const itens=Object.entries(S.cart).filter(([id])=>pm(id)).map(([id,qtd])=>({nome:pm(id).nome,qtd,preco:Number(pm(id).preco)}));
  const {data,error}=await sb.from("pedidos").insert({nome:f.nome.trim(),mesa,itens,total:tot(),obs:f.obs.trim(),status:"novo"}).select().single();
  S.busy=false;
  if(error){S.err="Não foi possível enviar: "+error.message;render();return}
  S.last=data;S.cart={};S.f.obs="";go("done");
-}
-async function load(){
- const {data,error}=await sb.from("pedidos").select("*").order("created_at",{ascending:false}).limit(100);
- if(error)S.err=error.message;else{S.orders=data;S.err=""}
- if(S.v==="orders")render();
 }
 async function status(id,st){
  const {error}=await sb.from("pedidos").update({status:st}).eq("id",id);
  if(error)alert(error.message);else load();
 }
 
-const topo = () => `<div class="top"><span>Olá, ${esc(S.user.user_metadata?.nome||S.user.email)}</span><span><a onclick="go('menu')">Cardápio</a><a onclick="go('orders')">Pedidos</a><a onclick="sair()">Sair</a></span></div>`;
+// ====== PRODUTOS (somente dono) ======
+const novoProd = () => {S.ed={ativo:true,secao:"Espetinhos",grupo:"",nome:"",descricao:"",preco:""};S.err="";render();scrollTo(0,0)};
+const editarProd = id => {const p=pm(id);S.ed={...p,grupo:p.grupo||"",descricao:p.descricao||"",preco:String(p.preco).replace(".",",")};S.err="";render();scrollTo(0,0)};
+async function salvarProd(e){
+ e.preventDefault();const f=new FormData(e.target),ed=S.ed;
+ const d={nome:f.get("nome").trim(),secao:f.get("secao").trim(),grupo:f.get("grupo").trim()||null,descricao:f.get("descricao").trim()||null,ativo:!!f.get("ativo")};
+ const txt=String(f.get("preco")).trim(),preco=Number(txt.replace(",","."));
+ S.ed={...ed,...d,grupo:d.grupo||"",descricao:d.descricao||"",preco:txt};
+ if(!txt||!(preco>=0)){S.err="Preço inválido.";render();return}
+ S.busy=true;S.err="";render();
+ const row={...d,preco};
+ const r=ed.id?await sb.from("produtos").update(row).eq("id",ed.id):await sb.from("produtos").insert(row);
+ S.busy=false;
+ if(r.error){S.err=r.error.message;render();return}
+ S.ed=null;await loadProd();
+}
+async function alternar(id){const {error}=await sb.from("produtos").update({ativo:!pm(id).ativo}).eq("id",id);if(error)alert(error.message);else loadProd()}
+async function excluir(id){
+ if(!confirm('Excluir "'+pm(id).nome+'" do cardápio? Pedidos antigos não são afetados.'))return;
+ const {error}=await sb.from("produtos").delete().eq("id",id);
+ if(error)alert(error.message);else{delete S.cart[id];loadProd()}
+}
+async function importar(){
+ let o=0;const rows=[];
+ M.forEach(s=>s[2].forEach(g=>g[1].split(";").forEach(x=>{const [nome,p]=x.split("|");rows.push({secao:s[1],grupo:g[0]||null,nome,preco:Number(p),ordem:o++})})));
+ const {error}=await sb.from("produtos").insert(rows);
+ if(error)alert(error.message);else loadProd();
+}
+
+// ====== RECIBO NÃO FISCAL EM PDF (somente dono) ======
+function recibo(id){
+ const o=S.orders.find(x=>x.id===id);
+ if(!o||!adm())return;
+ if(!window.jspdf){alert("A biblioteca de PDF não carregou. Verifique a internet.");return}
+ const C=36,m=v=>brl(v).replace(/\u00a0/g," "),L=[],sep="-".repeat(C);
+ const c=t=>" ".repeat(Math.max(0,(C-t.length)>>1))+t;
+ const wr=(t,n)=>{const out=[];let cur="";String(t).split(" ").forEach(w=>{while(w.length>n){if(cur){out.push(cur);cur=""}out.push(w.slice(0,n));w=w.slice(n)}if((cur+" "+w).trim().length>n){out.push(cur);cur=w}else cur=(cur+" "+w).trim()});if(cur)out.push(cur);return out};
+ const row=(l,r)=>{const p=wr(l,C-r.length-1);return p.map((x,i)=>i===p.length-1?x.padEnd(C-r.length)+r:x)};
+ const ln=(t,b)=>L.push([t,!!b]);
+ ln(c("IMPROVISO ESPETINHOS"),true);ln(c("RECIBO NÃO FISCAL"),true);ln(sep);
+ ln("Pedido: #"+o.id);ln("Data: "+new Date(o.created_at).toLocaleString("pt-BR"));
+ wr("Cliente: "+(o.nome||""),C).forEach(t=>ln(t));ln("Mesa: "+o.mesa);ln(sep);
+ (o.itens||[]).forEach(i=>{row(i.qtd+"x "+i.nome,m(i.qtd*i.preco)).forEach(t=>ln(t));ln("   "+i.qtd+" x "+m(i.preco))});
+ ln(sep);row("TOTAL",m(o.total)).forEach(t=>ln(t,true));
+ if(o.obs){ln(sep);wr("Obs: "+o.obs,C).forEach(t=>ln(t))}
+ ln(sep);ln(c("Obrigado pela preferência!"));ln(c("Este documento não possui"));ln(c("valor fiscal."));
+ const lh=4.2,doc=new window.jspdf.jsPDF({unit:"mm",format:[80,L.length*lh+12]});
+ let y=8;L.forEach(([t,b])=>{doc.setFont("courier",b?"bold":"normal");doc.setFontSize(9);doc.text(t,4,y);y+=lh});
+ doc.save("recibo-pedido-"+o.id+".pdf");
+}
+
+// ====== TELAS ======
+const topo = () => `<div class="top"><span>Olá, ${esc(S.user.user_metadata?.nome||S.user.email)}</span><span><a onclick="go('menu')">Cardápio</a>${adm()?`<a onclick="go('adm')">Painel do dono</a>`:`<a onclick="go('orders')">Meus pedidos</a>`}<a onclick="sair()">Sair</a></span></div>`;
 const errB = () => S.err?`<div class="err">${esc(S.err)}</div>`:"";
+const h1s = t => `<h1 style="font-size:32px;min-height:0;text-align:left">${t}</h1>`;
 
 function vAuth(){
  const c=S.mode==="cad";
@@ -132,18 +200,19 @@ function vAuth(){
 }
 
 function vMenu(){
- return `<div class="w">${topo()}<h1 class="tw" data-t="IMPROVISO ESPETINHOS" data-k="m"></h1>
+ const t=tree();
+ return `<div class="w">${topo()}<h1 class="tw" data-t="IMPROVISO ESPETINHOS" data-k="m"></h1>${errB()}
  <label class="lb">Pesquisar no cardápio</label><input class="in" placeholder="Pesquisar pedidos..." oninput="busca(this.value)" value="${esc(S.q)}">
- <div class="chips">${M.map((s,i)=>`<button class="chip" onclick="irS(${i})">${s[0]} ${esc(s[1])}</button>`).join("")}</div>
- ${M.map((s,i)=>`<section id="s${i}"><h2>${esc(s[1].toUpperCase())}</h2>${s[2].map(g=>(g[0]?`<h3>${esc(g[0])}</h3>`:"")+g[1].split(";").map(x=>{const n=x.split("|")[0],q=S.cart[n]||0;
-  return `<div class="it" data-n="${esc(n.toLowerCase())}"><div><b>${esc(n)}</b><div class="pr">${brl(P[n])}</div></div>${q?`<div class="qt"><button onclick="add(${I[n]},-1)">−</button><span>${q}</span><button onclick="add(${I[n]},1)">+</button></div>`:`<button class="ad" onclick="add(${I[n]},1)">Adicionar +</button>`}</div>`}).join("")).join("")}</section>`).join("")}
+ <div class="chips">${t.map((s,i)=>`<button class="chip" onclick="irS(${i})">${EMO[s.n]||"🍽️"} ${esc(s.n)}</button>`).join("")}</div>
+ ${t.length?t.map((s,i)=>`<section id="s${i}"><h2>${esc(s.n.toUpperCase())}</h2>${s.g.map(g=>(g.n?`<h3>${esc(g.n)}</h3>`:"")+g.i.map(p=>{const q=S.cart[p.id]||0;
+  return `<div class="it" data-n="${esc(p.nome.toLowerCase())}"><div><b>${esc(p.nome)}</b>${p.descricao?`<div class="ds">${esc(p.descricao)}</div>`:""}<div class="pr">${brl(p.preco)}</div></div>${q?`<div class="qt"><button onclick="add('${p.id}',-1)">−</button><span>${q}</span><button onclick="add('${p.id}',1)">+</button></div>`:`<button class="ad" onclick="add('${p.id}',1)">Adicionar +</button>`}</div>`}).join("")).join("")}</section>`).join(""):`<p class="sb">O cardápio ainda está sendo preparado.</p>`}
  </div>${cnt()?`<div class="bar"><button class="go" onclick="go('cart')">🛒 Ver pedido · ${cnt()} ${cnt()===1?"item":"itens"} · ${brl(tot())}</button></div>`:""}`;
 }
 
 function vCart(){
- const its=Object.entries(S.cart),f=S.f;
- return `<div class="w"><h1 style="font-size:32px;min-height:0;text-align:left">🛒 Seu pedido</h1>${errB()}
- ${its.length?`<div class="card">${its.map(([n,q])=>`<div class="row"><div><b>${esc(n)}</b><div class="pr" style="font-size:16px">${brl(P[n])}</div></div><div class="qt"><button onclick="add(${I[n]},-1)">−</button><span>${q}</span><button onclick="add(${I[n]},1)">+</button></div></div>`).join("")}
+ const its=Object.entries(S.cart).filter(([id])=>pm(id)),f=S.f;
+ return `<div class="w">${h1s("🛒 Seu pedido")}${errB()}
+ ${its.length?`<div class="card">${its.map(([id,q])=>`<div class="row"><div><b>${esc(pm(id).nome)}</b><div class="pr" style="font-size:16px">${brl(pm(id).preco)}</div></div><div class="qt"><button onclick="add('${id}',-1)">−</button><span>${q}</span><button onclick="add('${id}',1)">+</button></div></div>`).join("")}
  <div class="row" style="border-top:1px solid #4a3828;margin-top:8px;padding-top:12px"><b class="tot">Total</b><b class="tot">${brl(tot())}</b></div></div>
  <label class="lb">Nome completo</label><input class="in" placeholder="Digite seu nome completo" value="${esc(f.nome)}" oninput="S.f.nome=this.value">
  <label class="lb">Mesa</label><input class="in" type="number" min="1" max="10" placeholder="Digite de 1 a 10" value="${esc(f.mesa)}" oninput="S.f.mesa=this.value">
@@ -154,24 +223,46 @@ function vCart(){
 
 function vDone(){
  const o=S.last;
- return `<div class="w"><h1 style="font-size:32px;min-height:0">Pedido enviado! ✅</h1>
- <p class="sb">${o?`Pedido #${o.id} · Mesa ${o.mesa}. `:""}Já estamos preparando. Qualquer ajuste, chame o garçom.</p>
+ return `<div class="w">${h1s("Pedido enviado! ✅")}
+ <div class="card" style="text-align:center"><div class="sb" style="margin:0">Número do seu pedido</div><div class="tot" style="font-size:48px">${o?"#"+o.id:""}</div><div class="sb" style="margin:0">${o?"Mesa "+o.mesa:""}</div></div>
+ <p class="sb">Já estamos preparando. Qualquer ajuste, chame o garçom.</p>
  <button class="btn" onclick="go('menu')">Voltar ao cardápio</button><button class="btn sec" onclick="go('orders')">Ver meus pedidos</button></div>`;
 }
 
-function vOrders(){
- const a=adm(),l=a?S.orders.filter(o=>o.status!=="entregue"):S.orders;
- return `<div class="w">${topo()}<h1 style="font-size:32px;min-height:0;text-align:left">${a?"Painel do dono":"Meus pedidos"}</h1>${errB()}
- ${l.length?l.map(o=>`<div class="card"><div class="row"><b>${a?esc(o.nome)+" · ":""}Mesa ${o.mesa}</b><span class="tag">${esc(o.status)}</span></div>
+function pedido(o,a){
+ return `<div class="card"><div class="row"><b style="font-size:18px">#${o.id} · ${a?esc(o.nome)+" · ":""}Mesa ${o.mesa}</b><span class="tag">${esc(o.status)}</span></div>
  ${(o.itens||[]).map(i=>`<div class="row"><span>${i.qtd}× ${esc(i.nome)}</span><span>${brl(i.qtd*i.preco)}</span></div>`).join("")}
  ${o.obs?`<div style="color:#cdb892">Obs: ${esc(o.obs)}</div>`:""}
- <div class="row"><b>Total</b><b class="pr">${brl(Number(o.total))}</b></div>
- ${a?`<div class="acts">${["preparando","pronto","entregue"].map(s=>`<button class="ad" onclick="status(${o.id},'${s}')">${s[0].toUpperCase()+s.slice(1)}</button>`).join("")}</div>`:""}</div>`).join(""):`<p>Nenhum pedido por aqui.</p>`}
- <button class="btn sec" onclick="go('menu')">Voltar ao cardápio</button></div>`;
+ <div class="row"><b>Total</b><b class="pr">${brl(o.total)}</b></div>
+ ${a?`<div class="acts">${["preparando","pronto","entregue"].map(s=>`<button class="ad" onclick="status(${o.id},'${s}')">${s[0].toUpperCase()+s.slice(1)}</button>`).join("")}<button class="ad" onclick="recibo(${o.id})">📄 Recibo (PDF)</button></div>`:""}</div>`;
+}
+function vOrders(){
+ return `<div class="w">${topo()}${h1s("Meus pedidos")}${errB()}${S.orders.length?S.orders.map(o=>pedido(o,false)).join(""):`<p>Nenhum pedido por aqui.</p>`}<button class="btn sec" onclick="go('menu')">Voltar ao cardápio</button></div>`;
+}
+
+function vAdm(){
+ if(!adm())return vMenu();
+ const ped=S.tab==="ped";
+ return `<div class="w">${topo()}${h1s("Painel do dono")}${errB()}
+ <div class="chips"><button class="chip ${ped?"on":""}" onclick="S.tab='ped';S.ed=null;render()">📋 Pedidos</button><button class="chip ${ped?"":"on"}" onclick="S.tab='car';render()">🍽️ Cardápio</button></div>
+ ${ped?(()=>{const l=S.orders.filter(o=>o.status!=="entregue");return l.length?l.map(o=>pedido(o,true)).join(""):`<p class="sb">Nenhum pedido em aberto.</p>`})():vCar()}</div>`;
+}
+function vCar(){
+ const ed=S.ed,secs=[...new Set([...Object.keys(EMO),...S.prod.map(p=>p.secao)])],grs=[...new Set(S.prod.map(p=>p.grupo).filter(Boolean))];
+ const form=ed?`<form class="card" onsubmit="salvarProd(event)"><b style="font-size:20px">${ed.id?"Editar produto":"Novo produto"}</b>
+ <label class="lb">Nome</label><input class="in" name="nome" required value="${esc(ed.nome)}">
+ <label class="lb">Seção</label><input class="in" name="secao" required list="ls" value="${esc(ed.secao)}"><datalist id="ls">${secs.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+ <label class="lb">Grupo (opcional, ex.: Litrão)</label><input class="in" name="grupo" list="lg" value="${esc(ed.grupo)}"><datalist id="lg">${grs.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+ <label class="lb">Descrição (opcional)</label><input class="in" name="descricao" value="${esc(ed.descricao)}">
+ <label class="lb">Preço (R$)</label><input class="in" name="preco" inputmode="decimal" required placeholder="10,00" value="${esc(ed.preco)}">
+ <label class="lb"><input type="checkbox" name="ativo" ${ed.ativo?"checked":""}> Mostrar no cardápio</label>
+ <div style="height:14px"></div><button class="btn" ${S.busy?"disabled":""}>${S.busy?"Salvando…":"Salvar produto"}</button><button type="button" class="btn sec" onclick="S.ed=null;S.err='';render()">Cancelar</button></form>`:`<button class="btn" onclick="novoProd()">+ Novo produto</button>`;
+ return form+(S.prod.length?S.prod.map(p=>`<div class="it"><div><b>${esc(p.nome)}</b>${p.ativo?"":' <span class="tag">oculto</span>'}<div class="ds">${esc(p.secao)}${p.grupo?" · "+esc(p.grupo):""}</div><div class="pr">${brl(p.preco)}</div>
+  <div class="acts"><button class="ad" onclick="editarProd('${p.id}')">Editar</button><button class="ad" onclick="alternar('${p.id}')">${p.ativo?"Ocultar":"Mostrar"}</button><button class="ad" onclick="excluir('${p.id}')">Excluir</button></div></div></div>`).join(""):`<p class="sb" style="margin-top:18px">Nenhum produto cadastrado.</p><button class="btn sec" onclick="importar()">Importar cardápio padrão</button>`);
 }
 
 function render(){
- $.innerHTML = !S.user?vAuth():S.v==="cart"?vCart():S.v==="done"?vDone():S.v==="orders"?vOrders():vMenu();
+ $.innerHTML = !S.user?vAuth():S.v==="cart"?vCart():S.v==="done"?vDone():S.v==="orders"?vOrders():S.v==="adm"?vAdm():vMenu();
  tw();
  if(S.user&&S.v==="menu"&&S.q)busca(S.q);
 }
@@ -179,8 +270,7 @@ function render(){
 (async()=>{
  const {data}=await sb.auth.getSession();
  S.user=data.session?.user||null;
- if(S.user)S.f.nome=S.user.user_metadata?.nome||"";
- render();
+ if(S.user){S.f.nome=S.user.user_metadata?.nome||"";if(adm())S.v="adm";render();await loadProd()}else render();
 })();
 </script>
 </body>

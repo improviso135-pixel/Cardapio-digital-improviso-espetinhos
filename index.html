@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Improviso Espetinhos</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,800;1,800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:#fff4dc;font:16px Roboto,sans-serif;background:linear-gradient(#2e1a10,#1a0f0a) fixed}
+.w{max-width:640px;margin:0 auto;padding:22px 16px 110px}
+h1{font:800 40px/1.1 'Playfair Display',serif;color:#f5b73b;text-align:center;margin:24px 0 8px;min-height:90px}
+h2{font:800 28px 'Playfair Display',serif;color:#f5b73b;border-bottom:1px solid #4a3828;padding-bottom:10px;margin:36px 0 14px;scroll-margin-top:12px}
+h3{font-size:22px;margin:22px 0 10px}
+.cur::after{content:"|";margin-left:2px;animation:bl .8s infinite}@keyframes bl{50%{opacity:0}}
+.sb{text-align:center;color:#d9c3a0;margin:0 0 20px}
+.lb{display:block;color:#cdb892;margin:14px 0 6px}
+.in{width:100%;padding:14px;border-radius:14px;border:1px solid #4a3828;background:#0e0b09;color:#fff4dc;font:16px Roboto}
+.chips{display:flex;gap:10px;overflow-x:auto;padding:14px 0 4px}
+.chip{flex:none;padding:12px 18px;border-radius:30px;border:1px solid #4a3828;background:#1e1a15;color:#fff4dc;font:500 16px Roboto;cursor:pointer}
+.it{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1e1a15;border:1px solid #3a2c20;border-radius:16px;padding:14px 18px;margin-bottom:12px}
+.pr{color:#f5b73b;font-weight:700;font-size:20px;margin-top:4px}
+.ad,.qt button{background:#3a2a14;border:1px solid #8a6420;color:#f5b73b;border-radius:12px;padding:10px 14px;font:700 16px Roboto;cursor:pointer}
+.qt{display:flex;align-items:center;gap:12px}.qt span{font-weight:700}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(transparent,#1a0f0a 40%)}
+.go,.btn{display:block;width:100%;max-width:608px;margin:0 auto;padding:16px;border:0;border-radius:18px;background:linear-gradient(120deg,#f5b73b,#e8782a);color:#1a0f0a;font:800 18px Roboto;cursor:pointer}
+.btn.sec{background:transparent;border:1px solid #4a3828;color:#fff4dc;margin-top:12px;font-weight:700}
+.top{display:flex;justify-content:space-between;color:#cdb892;font-size:14px}.top a{margin-left:14px;color:#f5b73b;cursor:pointer;text-decoration:underline}
+.err{background:#4a1c18;color:#ffd0c8;padding:10px;border-radius:10px;margin:10px 0}
+.card{background:#1e1a15;border:1px solid #3a2c20;border-radius:16px;padding:16px;margin-bottom:14px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0}
+.tag{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800;background:#f5b73b;color:#1a0f0a}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tot{color:#f5b73b;font-weight:800;font-size:26px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ====== CONFIGURAÇÃO (use os dados do NOVO projeto Supabase) ======
+const SUPABASE_URL = "https://lhtlucbbilyhxikfldut.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxodGx1Y2JiaWx5aHhpa2ZsZHV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MTY0NDEsImV4cCI6MjExMjA5MjQ0MX0.iXjeV0A41xob9J0K7eYUlWNxn3eiN13WvTUHO2KY7LY";
+const ADMIN_EMAIL = "improviso135@gmail.com";
+// =================================================================
+
+// Seções: [emoji, título, [[subtítulo, "Nome|preço;Nome|preço"]]]
+const M = [
+["🍢","Espetinhos",[["","Espetinho de carne|10;Espetinho de frango|10;Coração|10;Linguiça|10;Misto|10;Linguiça apimentada|10;Linguiça cuiabana|11;Kafta recheada com queijo|11;Panceta|11;Medalhão de frango|11;Medalhão de carne|11;Tulipa|11;Filé de sobrecoxa|10;Filé de costela suína|10;Filé de costela bovina|10;Pão de alho|9;Queijo coalho|9"]]],
+["🍟","Porções e combos",[["","Batata frita 400g|24;Batata + 2 espetinhos de queijo|42;Batata + 2 pães de alho|42;Batata + 2 espetinhos de carne|50;Batata + 2 cuiabanas|52"]]],
+["🍺","Cervejas",[["Litrão","Skol litrão|15;Brahma Duplo Malte litrão|16;Original litrão|20;Petra litrão|15;Itaipava litrão|13;Amstel litrão|16"],["Cerveja 600 ml","Heineken 600ml|18;Original 600ml|15;Petra 600ml|13;Amstel 600ml|15;Itaipava 600ml|11"],["Baldes com 4 cervejas","Balde com 4 Original|58;Balde com 4 Petra|59;Balde com 4 Heineken|52;Balde com 4 Amstel|52;Balde com 4 Itaipava|44"],["Cervejas em lata","Skol lata 350ml|7;Heineken lata 350ml|9;Itaipava lata 350ml|6"],["Ice / Long Neck","Ice limão|10;Ice tangerina|10;Ice frutas vermelhas|10;Heineken Zero|12;Red Bull|12"]]],
+["🍹","Drinks e doses",[["Drinks","Caipirinha de cachaça com limão|20;Caipirinha de limão com rapadura|15;Caipirosca c/ limão|25;Gin/refrigerante|22;Gin c/ tônica|20"],["Dose whisky","Cavalo Branco|14;Jack Daniel's|26;Black Label|17;Passport|10"],["Copo com Red Bull","Jack Daniel's com Red Bull|48;Red Label com Red Bull|36;Cavalo Branco com Red Bull|32;Passport com Red Bull|28.6"]]],
+["🥤","Refrigerantes e águas",[["Bebidas 350 ml / 600 ml","Coca-Cola lata|7;Coca-Cola Zero lata|7;Guaraná|7;Fanta|7;Tônica|7;Coca-Cola 600ml|9;Coca KS|6"],["Água 500 ml","Água sem gás|3;Água com gás|4;Água com gás e limão|4.5"],["Refrigerantes 2 litros","Coca-Cola 2 litros|17;Coca retornável 2 litros|12;Convenção 2 litros|10"]]],
+["🧃","Sucos naturais",[["","Suco natural de laranja|12;Suco natural de limão|12;Suco Del Valle|9"]]]
+];
+const P={},I={},N=[];
+M.forEach(s=>s[2].forEach(g=>g[1].split(";").forEach(x=>{const [n,p]=x.split("|");P[n]=Number(p);I[n]=N.push(n)-1})));
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const S = {v:"menu",user:null,cart:{},err:"",busy:false,q:"",orders:[],done:{},last:null,f:{nome:"",mesa:"",obs:""},mode:"login"};
+const $ = document.getElementById("app");
+let timer=null;
+const brl = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const esc = s => String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const adm = () => !!(S.user&&S.user.email&&S.user.email.toLowerCase()===ADMIN_EMAIL.toLowerCase());
+const cnt = () => Object.values(S.cart).reduce((a,b)=>a+b,0);
+const tot = () => Object.entries(S.cart).reduce((a,[n,q])=>a+P[n]*q,0);
+const go = v => {S.v=v;S.err="";clearInterval(timer);if(v==="orders"){load();if(adm())timer=setInterval(load,10000)}render();scrollTo(0,0)};
+const add = (i,d) => {const n=N[i];S.cart[n]=Math.max(0,(S.cart[n]||0)+d);if(!S.cart[n])delete S.cart[n];render()};
+const irS = i => document.getElementById("s"+i).scrollIntoView({behavior:"smooth"});
+const traduz = m => /Invalid login/.test(m)?"E-mail ou senha incorretos.":/not confirmed/.test(m)?"Confirme seu e-mail para entrar.":/already registered/.test(m)?"Este e-mail já tem cadastro.":/rate limit/.test(m)?"Muitas tentativas. Aguarde um pouco.":m;
+
+function busca(v){
+ S.q=v;const q=v.trim().toLowerCase();
+ document.querySelectorAll(".it").forEach(e=>e.style.display=e.dataset.n.includes(q)?"":"none");
+ document.querySelectorAll("section").forEach(s=>s.style.display=[...s.querySelectorAll(".it")].some(e=>e.style.display!=="none")?"":"none");
+}
+
+function tw(){
+ document.querySelectorAll(".tw").forEach(e=>{
+  const t=e.dataset.t,k=e.dataset.k;
+  if(S.done[k]){e.textContent=t;return}
+  S.done[k]=1;let i=0;e.classList.add("cur");
+  const h=setInterval(()=>{e.textContent=t.slice(0,++i);if(i>=t.length){clearInterval(h);e.classList.remove("cur")}},90);
+ });
+}
+
+async function auth(e){
+ e.preventDefault();const f=new FormData(e.target),cad=S.mode==="cad";
+ S.busy=true;S.err="";render();
+ const email=f.get("email").trim(),password=f.get("senha");
+ const r=cad?await sb.auth.signUp({email,password,options:{data:{nome:f.get("nome").trim()}}}):await sb.auth.signInWithPassword({email,password});
+ S.busy=false;
+ if(r.error){S.err=traduz(r.error.message);render();return}
+ if(cad&&!r.data.session){S.mode="login";S.err="Cadastro feito! Confirme o e-mail e entre.";render();return}
+ S.user=r.data.user;S.f.nome=S.user.user_metadata?.nome||"";go("menu");
+}
+async function sair(){await sb.auth.signOut();S.user=null;S.cart={};S.mode="login";go("menu")}
+
+async function enviar(){
+ const f=S.f,mesa=Number(f.mesa);
+ if(!f.nome.trim()||!(mesa>=1&&mesa<=10)){S.err="Informe seu nome e a mesa (de 1 a 10).";render();return}
+ S.busy=true;S.err="";render();
+ const itens=Object.entries(S.cart).map(([nome,qtd])=>({nome,qtd,preco:P[nome]}));
+ const {data,error}=await sb.from("pedidos").insert({nome:f.nome.trim(),mesa,itens,total:tot(),obs:f.obs.trim(),status:"novo"}).select().single();
+ S.busy=false;
+ if(error){S.err="Não foi possível enviar: "+error.message;render();return}
+ S.last=data;S.cart={};S.f.obs="";go("done");
+}
+async function load(){
+ const {data,error}=await sb.from("pedidos").select("*").order("created_at",{ascending:false}).limit(100);
+ if(error)S.err=error.message;else{S.orders=data;S.err=""}
+ if(S.v==="orders")render();
+}
+async function status(id,st){
+ const {error}=await sb.from("pedidos").update({status:st}).eq("id",id);
+ if(error)alert(error.message);else load();
+}
+
+const top = () => `<div class="top"><span>Olá, ${esc(S.user.user_metadata?.nome||S.user.email)}</span><span><a onclick="go('menu')">Cardápio</a><a onclick="go('orders')">Pedidos</a><a onclick="sair()">Sair</a></span></div>`;
+const errB = () => S.err?`<div class="err">${esc(S.err)}</div>`:"";
+
+function vAuth(){
+ const c=S.mode==="cad";
+ return `<div class="w"><h1 class="tw" data-t="IMPROVISO ESPETINHOS" data-k="a"></h1><p class="sb">O verdadeiro sabor começa na brasa!</p>${errB()}
+ <form onsubmit="auth(event)">
+ ${c?`<label class="lb">Nome completo</label><input class="in" name="nome" required>`:""}
+ <label class="lb">E-mail</label><input class="in" name="email" type="email" required>
+ <label class="lb">Senha</label><input class="in" name="senha" type="password" minlength="6" required>
+ <div style="height:18px"></div><button class="btn" ${S.busy?"disabled":""}>${S.busy?"Aguarde…":c?"Criar conta":"Entrar"}</button></form>
+ <button class="btn sec" onclick="S.mode='${c?"login":"cad"}';S.err='';render()">${c?"Já tenho conta":"Criar conta"}</button></div>`;
+}
+
+function vMenu(){
+ return `<div class="w">${top()}<h1 class="tw" data-t="IMPROVISO ESPETINHOS" data-k="m"></h1>
+ <label class="lb">Pesquisar no cardápio</label><input class="in" placeholder="Pesquisar pedidos..." oninput="busca(this.value)" value="${esc(S.q)}">
+ <div class="chips">${M.map((s,i)=>`<button class="chip" onclick="irS(${i})">${s[0]} ${esc(s[1])}</button>`).join("")}</div>
+ ${M.map((s,i)=>`<section id="s${i}"><h2>${esc(s[1].toUpperCase())}</h2>${s[2].map(g=>(g[0]?`<h3>${esc(g[0])}</h3>`:"")+g[1].split(";").map(x=>{const n=x.split("|")[0],q=S.cart[n]||0;
+  return `<div class="it" data-n="${esc(n.toLowerCase())}"><div><b>${esc(n)}</b><div class="pr">${brl(P[n])}</div></div>${q?`<div class="qt"><button onclick="add(${I[n]},-1)">−</button><span>${q}</span><button onclick="add(${I[n]},1)">+</button></div>`:`<button class="ad" onclick="add(${I[n]},1)">Adicionar +</button>`}</div>`}).join("")).join("")}</section>`).join("")}
+ </div>${cnt()?`<div class="bar"><button class="go" onclick="go('cart')">🛒 Ver pedido · ${cnt()} ${cnt()===1?"item":"itens"} · ${brl(tot())}</button></div>`:""}`;
+}
+
+function vCart(){
+ const its=Object.entries(S.cart),f=S.f;
+ return `<div class="w"><h1 style="font-size:32px;min-height:0;text-align:left">🛒 Seu pedido</h1>${errB()}
+ ${its.length?`<div class="card">${its.map(([n,q])=>`<div class="row"><div><b>${esc(n)}</b><div class="pr" style="font-size:16px">${brl(P[n])}</div></div><div class="qt"><button onclick="add(${I[n]},-1)">−</button><span>${q}</span><button onclick="add(${I[n]},1)">+</button></div></div>`).join("")}
+ <div class="row" style="border-top:1px solid #4a3828;margin-top:8px;padding-top:12px"><b class="tot">Total</b><b class="tot">${brl(tot())}</b></div></div>
+ <label class="lb">Nome completo</label><input class="in" placeholder="Digite seu nome completo" value="${esc(f.nome)}" oninput="S.f.nome=this.value">
+ <label class="lb">Mesa</label><input class="in" type="number" min="1" max="10" placeholder="Digite de 1 a 10" value="${esc(f.mesa)}" oninput="S.f.mesa=this.value">
+ <label class="lb">Observação (opcional)</label><textarea class="in" rows="3" placeholder="Alguma preferência para o pedido?" oninput="S.f.obs=this.value">${esc(f.obs)}</textarea>
+ <div style="height:22px"></div><button class="btn" ${S.busy?"disabled":""} onclick="enviar()">${S.busy?"Enviando…":"Concluir pedido"}</button>`:`<p>Seu pedido está vazio.</p>`}
+ <button class="btn sec" onclick="go('menu')">Voltar ao cardápio</button></div>`;
+}
+
+function vDone(){
+ const o=S.last;
+ return `<div class="w"><h1 style="font-size:32px;min-height:0">Pedido enviado! ✅</h1>
+ <p class="sb">${o?`Pedido #${o.id} · Mesa ${o.mesa}. `:""}Já estamos preparando. Qualquer ajuste, chame o garçom.</p>
+ <button class="btn" onclick="go('menu')">Voltar ao cardápio</button><button class="btn sec" onclick="go('orders')">Ver meus pedidos</button></div>`;
+}
+
+function vOrders(){
+ const a=adm(),l=a?S.orders.filter(o=>o.status!=="entregue"):S.orders;
+ return `<div class="w">${top()}<h1 style="font-size:32px;min-height:0;text-align:left">${a?"Painel do dono":"Meus pedidos"}</h1>${errB()}
+ ${l.length?l.map(o=>`<div class="card"><div class="row"><b>${a?esc(o.nome)+" · ":""}Mesa ${o.mesa}</b><span class="tag">${esc(o.status)}</span></div>
+ ${(o.itens||[]).map(i=>`<div class="row"><span>${i.qtd}× ${esc(i.nome)}</span><span>${brl(i.qtd*i.preco)}</span></div>`).join("")}
+ ${o.obs?`<div style="color:#cdb892">Obs: ${esc(o.obs)}</div>`:""}
+ <div class="row"><b>Total</b><b class="pr">${brl(Number(o.total))}</b></div>
+ ${a?`<div class="acts">${["preparando","pronto","entregue"].map(s=>`<button class="ad" onclick="status(${o.id},'${s}')">${s[0].toUpperCase()+s.slice(1)}</button>`).join("")}</div>`:""}</div>`).join(""):`<p>Nenhum pedido por aqui.</p>`}
+ <button class="btn sec" onclick="go('menu')">Voltar ao cardápio</button></div>`;
+}
+
+function render(){
+ $.innerHTML = !S.user?vAuth():S.v==="cart"?vCart():S.v==="done"?vDone():S.v==="orders"?vOrders():vMenu();
+ tw();
+ if(S.user&&S.v==="menu"&&S.q)busca(S.q);
+}
+
+(async()=>{
+ const {data}=await sb.auth.getSession();
+ S.user=data.session?.user||null;
+ if(S.user)S.f.nome=S.user.user_metadata?.nome||"";
+ render();
+})();
+</script>
+</body>
+</html>

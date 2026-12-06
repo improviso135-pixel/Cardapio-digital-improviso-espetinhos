@@ -117,7 +117,7 @@ async function status(id,st){
  if(error)alert(error.message);else load();
 }
 
-const top = () => `<div class="top"><span>Olá, ${esc(S.user.user_metadata?.nome||S.user.email)}</span><span><a onclick="go('menu')">Cardápio</a><a onclick="go('orders')">Pedidos</a><a onclick="sair()">Sair</a></span></div>`;
+const topo = () => `<div class="top"><span>Olá, ${esc(S.user.user_metadata?.nome||S.user.email)}</span><span><a onclick="go('menu')">Cardápio</a><a onclick="go('orders')">Pedidos</a><a onclick="sair()">Sair</a></span></div>`;
 const errB = () => S.err?`<div class="err">${esc(S.err)}</div>`:"";
 
 function vAuth(){
@@ -132,7 +132,7 @@ function vAuth(){
 }
 
 function vMenu(){
- return `<div class="w">${top()}<h1 class="tw" data-t="IMPROVISO ESPETINHOS" data-k="m"></h1>
+ return `<div class="w">${topo()}<h1 class="tw" data-t="IMPROVISO ESPETINHOS" data-k="m"></h1>
  <label class="lb">Pesquisar no cardápio</label><input class="in" placeholder="Pesquisar pedidos..." oninput="busca(this.value)" value="${esc(S.q)}">
  <div class="chips">${M.map((s,i)=>`<button class="chip" onclick="irS(${i})">${s[0]} ${esc(s[1])}</button>`).join("")}</div>
  ${M.map((s,i)=>`<section id="s${i}"><h2>${esc(s[1].toUpperCase())}</h2>${s[2].map(g=>(g[0]?`<h3>${esc(g[0])}</h3>`:"")+g[1].split(";").map(x=>{const n=x.split("|")[0],q=S.cart[n]||0;
@@ -161,7 +161,7 @@ function vDone(){
 
 function vOrders(){
  const a=adm(),l=a?S.orders.filter(o=>o.status!=="entregue"):S.orders;
- return `<div class="w">${top()}<h1 style="font-size:32px;min-height:0;text-align:left">${a?"Painel do dono":"Meus pedidos"}</h1>${errB()}
+ return `<div class="w">${topo()}<h1 style="font-size:32px;min-height:0;text-align:left">${a?"Painel do dono":"Meus pedidos"}</h1>${errB()}
  ${l.length?l.map(o=>`<div class="card"><div class="row"><b>${a?esc(o.nome)+" · ":""}Mesa ${o.mesa}</b><span class="tag">${esc(o.status)}</span></div>
  ${(o.itens||[]).map(i=>`<div class="row"><span>${i.qtd}× ${esc(i.nome)}</span><span>${brl(i.qtd*i.preco)}</span></div>`).join("")}
  ${o.obs?`<div style="color:#cdb892">Obs: ${esc(o.obs)}</div>`:""}

@@ -66,7 +66,7 @@ const M = [
 ];
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const EMO = {"Espetinhos":"🍢","Porções e combos":"🍟","Cervejas":"🍺","Drinks e doses":"🍹","Refrigerantes e águas":"🥤","Sucos naturais":"🧃"};
-const S = {v:"menu",user:null,cart:{},err:"",busy:false,q:"",orders:[],prod:[],done:{},last:null,f:{nome:"",mesa:"",obs:""},mode:"login",tab:"ped",ed:null};
+const S = {v:"menu",user:null,cart:{},err:"",busy:false,q:"",orders:[],prod:[],done:{},last:null,f:{nome:"",mesa:"",obs:""},mode:"login",tab:"ped",ed:null,carr:true,def:false};
 const $ = document.getElementById("app");
 let timer=null;
 const brl = v => Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -103,9 +103,17 @@ function tw(){
  });
 }
 
+function padrao(){
+ let o=0;const r=[];
+ M.forEach(s=>s[2].forEach(g=>g[1].split(";").forEach(x=>{const [nome,p]=x.split("|");r.push({id:"d"+o,secao:s[1],grupo:g[0]||null,nome,descricao:null,preco:Number(p),ativo:true,ordem:o++})})));
+ return r;
+}
 async function loadProd(){
  const {data,error}=await sb.from("produtos").select("*").order("ordem").order("nome");
- if(error)S.err="Erro ao carregar o cardápio: "+error.message;else{S.prod=data;S.err=""}
+ S.carr=false;
+ if(error)S.err="Erro ao carregar o cardápio: "+error.message;
+ else if(data.length){S.prod=data;S.def=false;S.err="";try{localStorage.setItem("prodCache",JSON.stringify(data))}catch(e){}}
+ else{S.prod=padrao();S.def=true;S.err=""}
  render();
 }
 async function load(){
@@ -221,7 +229,7 @@ function vMenu(){
  <label class="lb">Pesquisar no cardápio</label><input class="in" placeholder="Pesquisar pedidos..." oninput="busca(this.value)" value="${esc(S.q)}">
  <div class="chips">${t.map((s,i)=>`<button class="chip" onclick="irS(${i})">${EMO[s.n]||"🍽️"} ${esc(s.n)}</button>`).join("")}</div>
  ${t.length?t.map((s,i)=>`<section id="s${i}"><h2>${esc(s.n.toUpperCase())}</h2>${s.g.map(g=>(g.n?`<h3>${esc(g.n)}</h3>`:"")+g.i.map(p=>{const q=S.cart[p.id]||0;
-  return `<div class="it" data-n="${esc(p.nome.toLowerCase())}"><div><b>${esc(p.nome)}</b>${p.descricao?`<div class="ds">${esc(p.descricao)}</div>`:""}<div class="pr">${brl(p.preco)}</div></div>${q?`<div class="qt"><button onclick="add('${p.id}',-1)">−</button><span>${q}</span><button onclick="add('${p.id}',1)">+</button></div>`:`<button class="ad" onclick="add('${p.id}',1)">Adicionar +</button>`}</div>`}).join("")).join("")}</section>`).join(""):`<p class="sb">O cardápio ainda está sendo preparado.</p>`}
+  return `<div class="it" data-n="${esc(p.nome.toLowerCase())}"><div><b>${esc(p.nome)}</b>${p.descricao?`<div class="ds">${esc(p.descricao)}</div>`:""}<div class="pr">${brl(p.preco)}</div></div>${q?`<div class="qt"><button onclick="add('${p.id}',-1)">−</button><span>${q}</span><button onclick="add('${p.id}',1)">+</button></div>`:`<button class="ad" onclick="add('${p.id}',1)">Adicionar +</button>`}</div>`}).join("")).join("")}</section>`).join(""):`<p class="sb">${S.carr?"Carregando cardápio…":"O cardápio ainda está sendo preparado."}</p>`}
  ${adm()||EXIGIR_LOGIN?"":`<p style="text-align:center;margin-top:40px"><a onclick="go('login')" style="color:#cdb892;font-size:15px;cursor:pointer;text-decoration:underline">Sou adm</a></p>`}
  </div>${cnt()?`<div class="bar"><button class="go" onclick="go('cart')">🛒 Ver pedido · ${cnt()} ${cnt()===1?"item":"itens"} · ${brl(tot())}</button></div>`:""}`;
 }
@@ -265,6 +273,7 @@ function vAdm(){
  ${ped?(()=>{const l=S.orders.filter(o=>o.status!=="entregue");return l.length?l.map(o=>pedido(o,true)).join(""):`<p class="sb">Nenhum pedido em aberto.</p>`})():vCar()}</div>`;
 }
 function vCar(){
+ if(S.def)return `<div class="card"><b>Cardápio padrão em uso</b><p class="ds">Os clientes já estão vendo o cardápio padrão. Para editar preços, descrições e criar produtos ou seções, toque em importar. É só uma vez.</p></div><button class="btn" onclick="importar()">Importar cardápio padrão</button>`;
  const ed=S.ed,secs=[...new Set([...Object.keys(EMO),...S.prod.map(p=>p.secao),ed&&ed.secao].filter(Boolean))],grs=[...new Set(S.prod.map(p=>p.grupo).filter(Boolean))];
  const form=ed?`<form class="card" onsubmit="salvarProd(event)"><b style="font-size:20px">${ed.id?"Editar produto":"Novo produto"}</b>
  <label class="lb">Nome</label><input class="in" name="nome" required value="${esc(ed.nome)}">
@@ -291,6 +300,8 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw-mesa.js").
  S.user=data.session?.user||null;
  if(!S.user&&!EXIGIR_LOGIN){const r=await sb.auth.signInAnonymously();if(r.error)S.err="Não foi possível iniciar: "+r.error.message;else S.user=r.data.user}
  try{S.f.nome=S.user?.user_metadata?.nome||localStorage.getItem("nome")||"";S.f.mesa=localStorage.getItem("mesa")||""}catch(e){}
+ try{S.prod=JSON.parse(localStorage.getItem("prodCache")||"[]")}catch(e){}
+ if(!S.prod.length){S.prod=padrao();S.def=true}
  if(adm())S.v="adm";
  render();
  if(S.user)await loadProd();

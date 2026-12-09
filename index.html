@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Improviso Espetinhos</title>
+<link rel="manifest" href="/manifest-mesa.json">
+<meta name="theme-color" content="#2e1a10">
+<link rel="icon" href="/icone-192.png">
+<link rel="apple-touch-icon" href="/icone-apple.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Improviso">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,800;1,800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -144,10 +151,12 @@ const novoProd = () => {S.ed={ativo:true,secao:"Espetinhos",grupo:"",nome:"",des
 const editarProd = id => {const p=pm(id);S.ed={...p,grupo:p.grupo||"",descricao:p.descricao||"",preco:String(p.preco).replace(".",",")};S.err="";render();scrollTo(0,0)};
 async function salvarProd(e){
  e.preventDefault();const f=new FormData(e.target),ed=S.ed;
- const d={nome:f.get("nome").trim(),secao:f.get("secao").trim(),grupo:f.get("grupo").trim()||null,descricao:f.get("descricao").trim()||null,ativo:!!f.get("ativo")};
+ const sel=f.get("secaoSel"),secao=sel==="__nova"?String(f.get("secaoNova")||"").trim():sel;
+ const d={nome:f.get("nome").trim(),secao,grupo:f.get("grupo").trim()||null,descricao:f.get("descricao").trim()||null,ativo:!!f.get("ativo")};
  const txt=String(f.get("preco")).trim(),preco=Number(txt.replace(",","."));
  S.ed={...ed,...d,grupo:d.grupo||"",descricao:d.descricao||"",preco:txt};
  if(!txt||!(preco>=0)){S.err="Preço inválido.";render();return}
+ if(!secao){S.ed={...ed,...d,secao:(ed||{}).secao};S.err="Digite o nome da nova seção.";render();return}
  S.busy=true;S.err="";render();
  const row={...d,preco};
  const r=ed.id?await sb.from("produtos").update(row).eq("id",ed.id):await sb.from("produtos").insert(row);
@@ -256,10 +265,11 @@ function vAdm(){
  ${ped?(()=>{const l=S.orders.filter(o=>o.status!=="entregue");return l.length?l.map(o=>pedido(o,true)).join(""):`<p class="sb">Nenhum pedido em aberto.</p>`})():vCar()}</div>`;
 }
 function vCar(){
- const ed=S.ed,secs=[...new Set([...Object.keys(EMO),...S.prod.map(p=>p.secao)])],grs=[...new Set(S.prod.map(p=>p.grupo).filter(Boolean))];
+ const ed=S.ed,secs=[...new Set([...Object.keys(EMO),...S.prod.map(p=>p.secao),ed&&ed.secao].filter(Boolean))],grs=[...new Set(S.prod.map(p=>p.grupo).filter(Boolean))];
  const form=ed?`<form class="card" onsubmit="salvarProd(event)"><b style="font-size:20px">${ed.id?"Editar produto":"Novo produto"}</b>
  <label class="lb">Nome</label><input class="in" name="nome" required value="${esc(ed.nome)}">
- <label class="lb">Seção</label><input class="in" name="secao" required list="ls" value="${esc(ed.secao)}"><datalist id="ls">${secs.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+ <label class="lb">Seção (catálogo)</label><select class="in" name="secaoSel" onchange="document.getElementById('nsec').style.display=this.value==='__nova'?'block':'none'">${secs.map(x=>`<option value="${esc(x)}" ${x===ed.secao?"selected":""}>${esc(x)}</option>`).join("")}<option value="__nova">➕ Criar nova seção…</option></select>
+ <input class="in" id="nsec" name="secaoNova" placeholder="Nome da nova seção (ex.: Sobremesas)" style="display:none;margin-top:10px">
  <label class="lb">Grupo (opcional, ex.: Litrão)</label><input class="in" name="grupo" list="lg" value="${esc(ed.grupo)}"><datalist id="lg">${grs.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
  <label class="lb">Descrição (opcional)</label><input class="in" name="descricao" value="${esc(ed.descricao)}">
  <label class="lb">Preço (R$)</label><input class="in" name="preco" inputmode="decimal" required placeholder="10,00" value="${esc(ed.preco)}">
@@ -275,6 +285,7 @@ function render(){
  if(S.user&&S.v==="menu"&&S.q)busca(S.q);
 }
 
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw-mesa.js").catch(()=>{});
 (async()=>{
  const {data}=await sb.auth.getSession();
  S.user=data.session?.user||null;
